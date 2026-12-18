@@ -22,12 +22,12 @@ This repo is connected to Cloudflare Workers Builds, so every push to `main` bui
 
 The `OAUTH_KV` namespace id is already in `wrangler.jsonc`. Before the first real use:
 
-1. Set `MCP_RESOURCE` in `wrangler.jsonc` to `https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp`.
+1. `wrangler.jsonc` serves the Worker on the custom domain `lunchmoney-mcp.srepollock.dev` (created on deploy; the zone must be in the same Cloudflare account) with `workers.dev` turned off, and `MCP_RESOURCE` points there.
 2. Create a GitHub OAuth App (Settings → Developer settings → OAuth Apps):
-    - Homepage URL: `https://lunchmoney-mcp.<your-subdomain>.workers.dev`
-    - Callback URL: `https://lunchmoney-mcp.<your-subdomain>.workers.dev/callback`
+    - Homepage URL: `https://lunchmoney-mcp.srepollock.dev`
+    - Callback URL: `https://lunchmoney-mcp.srepollock.dev/callback`
 3. In the Worker's Settings → Variables and Secrets, add these as **Secret**:
-    - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` from the OAuth app
+    - `GITHUB_CLIENT_SECRET` from the OAuth app (`GITHUB_CLIENT_ID` is a plain var in `wrangler.jsonc`, because `wrangler deploy` replaces dashboard-only vars)
     - `COOKIE_ENCRYPTION_KEY`: any random 32+ byte hex string (`openssl rand -hex 32`)
     - `LUNCHMONEY_API_TOKEN` from https://my.lunchmoney.app/developers
 
@@ -35,7 +35,7 @@ To deploy from your machine instead: `npm ci && cd worker && yarn install && npx
 
 ## Connect Claude
 
-Claude → Settings → Connectors → Add custom connector, and use `https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp`. Sign in with GitHub when asked.
+Claude → Settings → Connectors → Add custom connector, and use `https://lunchmoney-mcp.srepollock.dev/mcp`. Sign in with GitHub when asked.
 
 ## Local dev
 

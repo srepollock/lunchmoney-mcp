@@ -4,11 +4,22 @@
     "main": "src/index.ts",
     "compatibility_date": "2026-06-01",
     "compatibility_flags": ["nodejs_compat"],
+    "routes": [
+        {
+            "pattern": "lunchmoney-mcp.srepollock.dev",
+            "custom_domain": true,
+        },
+    ],
+    // Serve only on the custom domain: tokens are bound to MCP_RESOURCE, so a second hostname would just fail auth.
+    "workers_dev": false,
+    "preview_urls": false,
     "vars": {
-        // Set to your deployed URL before deploying: https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp
-        "MCP_RESOURCE": "https://lunchmoney-mcp.srepollock.workers.dev/mcp",
+        // The URL MCP clients connect to. Every OAuth token is bound to it.
+        "MCP_RESOURCE": "https://lunchmoney-mcp.srepollock.dev/mcp",
         // Comma-separated GitHub logins allowed to sign in. Everyone else is refused before a token is issued.
         "ALLOWED_GITHUB_LOGINS": "srepollock",
+        // Public identifier of the GitHub OAuth app; the client secret stays a dashboard secret.
+        "GITHUB_CLIENT_ID": "Ov23liwedJFCqxtuVJG9",
     },
     "kv_namespaces": [
         {
@@ -23,6 +34,6 @@
         "port": 8788,
     },
     // Secrets (set in the dashboard or with `wrangler secret put`, never here):
-    // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, COOKIE_ENCRYPTION_KEY, LUNCHMONEY_API_TOKEN.
+    // GITHUB_CLIENT_SECRET, COOKIE_ENCRYPTION_KEY, LUNCHMONEY_API_TOKEN.
     // Not declared under "secrets.required" because that blocks the first deploy of a new Worker.
 }

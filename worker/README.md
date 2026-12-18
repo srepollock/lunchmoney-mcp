@@ -19,6 +19,7 @@ The server is meant to be reached only through the Cloudflare MCP portal at `htt
 - **Redirect URI allowlist.** `ALLOWED_REDIRECT_URIS` holds the only callback a client may register or use: the portal's own `https://mcp.srepollock.dev/servers-callback`. It is enforced at `/register`, `/authorize` (GET and POST), `/callback`, and on every `/mcp` request. That last check means tokens from stale or stray clients stop working as soon as the allowlist no longer covers them. An attacker can't register a client that sends authorization codes anywhere they control, so a phishing link to `/authorize` gets them nothing.
 - **Shared callbacks stay off.** Cloudflare Access's tool-sync callback (`oauth-callbacks.cloudflareaccess.com/...`) is used by every Cloudflare account, so it is not allowed by default. Put it in `EXTRA_ALLOWED_REDIRECT_URIS` only while (re)connecting the server in the portal dashboard, then clear it again.
 - **Identity.** It checks the numeric GitHub user id (`ALLOWED_GITHUB_USER_IDS`), at sign-in and on every request. Clearing the var locks everyone out.
+- **Rate limiting.** A Cloudflare rate-limiting rule on the `srepollock.dev` zone ("Lunch Money MCP OAuth endpoints") blocks an IP for 10 seconds after 20 requests in 10 seconds to `/authorize`, `/callback`, `/token` or `/register`. `/mcp` isn't covered.
 - **Errors and logs.** Error pages are generic, and the Worker never logs tokens or Lunch Money data. Never set `LUNCHMONEY_DEBUG` on the deployed Worker: it logs full request and response bodies.
 
 ### Re-syncing tools in the portal

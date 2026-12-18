@@ -12,6 +12,11 @@
     ],
     // Serve only on the custom domain: tokens are bound to MCP_RESOURCE, so a second hostname would just fail auth.
     "workers_dev": false,
+    // Ask Lunch Money to fetch the latest data from every synced (Plaid) account every 4 hours, at minute 17 (UTC).
+    // Runs only on this schedule: there is no HTTP route that can start a refresh.
+    "triggers": {
+        "crons": ["17 */4 * * *"],
+    },
     "preview_urls": false,
     "vars": {
         // The URL MCP clients connect to. Every OAuth token is bound to it.

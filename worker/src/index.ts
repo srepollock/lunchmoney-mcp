@@ -14,6 +14,7 @@ import {
     isClientAllowed,
 } from "./allowlist";
 import { GitHubHandler } from "./github-handler";
+import { refreshPlaidAccounts } from "./scheduled-refresh";
 import type { Props } from "./utils";
 
 const forbidden = () => new Response("Forbidden", { status: 403 });
@@ -53,7 +54,7 @@ const apiHandler = {
     },
 };
 
-export default new OAuthProvider<Env>({
+const oauthProvider = new OAuthProvider<Env>({
     apiHandler: apiHandler as unknown as Required<
         Pick<ExportedHandler<Env>, "fetch">
     >,
@@ -78,3 +79,11 @@ export default new OAuthProvider<Env>({
     tokenEndpoint: "/token",
     resourceMetadata: { resource: env.MCP_RESOURCE },
 });
+
+export default {
+    fetch: (request: Request, bindings: Env, ctx: ExecutionContext) =>
+        oauthProvider.fetch(request, bindings, ctx),
+    async scheduled(_controller: ScheduledController, bindings: Env) {
+        await refreshPlaidAccounts(bindings.LUNCHMONEY_API_TOKEN);
+    },
+} satisfies ExportedHandler<Env>;

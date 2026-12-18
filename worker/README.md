@@ -12,6 +12,12 @@ The Worker imports the server straight from `../src`, so changes made in this fo
 
 `attach_file_to_transaction` reads files from the local disk, so it won't work here. The other 64 tools do.
 
+## Scheduled bank refresh
+
+A cron trigger (`17 */4 * * *`, every 4 hours at minute 17, UTC) asks Lunch Money to fetch the latest data for every synced Plaid account (`POST /plaid_accounts/fetch`). It uses the same `LUNCHMONEY_API_TOKEN` and has no HTTP route, so only Cloudflare's scheduler can start it. Each run logs one line with the HTTP status: queued, skipped (fetched under a minute ago), or failed. Change the schedule in `wrangler.jsonc` under `triggers.crons`.
+
+This keeps working connections fresh. It can't fix a connection that your bank has dropped and that needs you to sign in again. That still has to be done in Lunch Money.
+
 ## Security model
 
 The server is meant to be reached only through the Cloudflare MCP portal at `https://mcp.srepollock.dev/mcp`, which requires a Cloudflare Access login limited to the owner's email addresses. Behind that:

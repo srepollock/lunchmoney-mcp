@@ -6,7 +6,7 @@
     "compatibility_flags": ["nodejs_compat"],
     "vars": {
         // Set to your deployed URL before deploying: https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp
-        "MCP_RESOURCE": "http://localhost:8788/mcp",
+        "MCP_RESOURCE": "https://lunchmoney-mcp.srepollock.workers.dev/mcp",
         // Comma-separated GitHub logins allowed to sign in. Everyone else is refused before a token is issued.
         "ALLOWED_GITHUB_LOGINS": "srepollock",
     },

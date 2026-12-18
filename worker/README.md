@@ -1,0 +1,47 @@
+# Lunch Money MCP on Cloudflare Workers
+
+Hosts this repo's MCP server as a remote MCP endpoint on Cloudflare Workers, behind GitHub sign-in. Only the GitHub logins in `ALLOWED_GITHUB_LOGINS` can get a token, and the Lunch Money API token stays in a Worker secret.
+
+The Worker imports the server straight from `../src`, so changes made in this fork are what gets deployed.
+
+## How it works
+
+- `@cloudflare/workers-oauth-provider` is the OAuth server MCP clients talk to (dynamic client registration, PKCE, token storage in KV).
+- `/authorize` sends you to GitHub. The callback checks your login against the allowlist and refuses anyone else before a token is issued. Every `/mcp` request checks the allowlist again.
+- `/mcp` serves the server statelessly with the MCP SDK's `WebStandardStreamableHTTPServerTransport`. No Durable Objects.
+
+`attach_file_to_transaction` reads files from the local disk, so it won't work here. The other 64 tools do.
+
+## Deploy
+
+Run these from the repo root. The root keeps upstream's npm tooling, and the Worker uses yarn.
+
+```bash
+npm ci
+cd worker
+yarn install
+npx wrangler login
+npx wrangler kv namespace create OAUTH_KV   # paste the id into wrangler.jsonc
+```
+
+1. In `wrangler.jsonc`, set `MCP_RESOURCE` to `https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp`.
+2. Create a GitHub OAuth App (Settings → Developer settings → OAuth Apps):
+    - Homepage URL: `https://lunchmoney-mcp.<your-subdomain>.workers.dev`
+    - Callback URL: `https://lunchmoney-mcp.<your-subdomain>.workers.dev/callback`
+3. Set the secrets:
+
+```bash
+npx wrangler secret put GITHUB_CLIENT_ID
+npx wrangler secret put GITHUB_CLIENT_SECRET
+openssl rand -hex 32 | npx wrangler secret put COOKIE_ENCRYPTION_KEY
+npx wrangler secret put LUNCHMONEY_API_TOKEN   # from https://my.lunchmoney.app/developers
+yarn deploy
+```
+
+## Connect Claude
+
+Claude → Settings → Connectors → Add custom connector, and use `https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp`. Sign in with GitHub when asked.
+
+## Local dev
+
+Copy `.dev.vars.example` to `.dev.vars` and fill it in. Use a second GitHub OAuth App whose callback is `http://localhost:8788/callback`. Then run `yarn dev`.

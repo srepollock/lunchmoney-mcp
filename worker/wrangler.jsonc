@@ -1,0 +1,33 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "lunchmoney-mcp",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-06-01",
+    "compatibility_flags": ["nodejs_compat"],
+    "vars": {
+        // Set to your deployed URL before deploying: https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp
+        "MCP_RESOURCE": "http://localhost:8788/mcp",
+        // Comma-separated GitHub logins allowed to sign in. Everyone else is refused before a token is issued.
+        "ALLOWED_GITHUB_LOGINS": "srepollock",
+    },
+    "kv_namespaces": [
+        {
+            "binding": "OAUTH_KV",
+            "id": "<Add-KV-ID>",
+        },
+    ],
+    "observability": {
+        "enabled": true,
+    },
+    "dev": {
+        "port": 8788,
+    },
+    "secrets": {
+        "required": [
+            "GITHUB_CLIENT_ID",
+            "GITHUB_CLIENT_SECRET",
+            "COOKIE_ENCRYPTION_KEY",
+            "LUNCHMONEY_API_TOKEN",
+        ],
+    },
+}

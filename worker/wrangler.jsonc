@@ -13,7 +13,7 @@
     "kv_namespaces": [
         {
             "binding": "OAUTH_KV",
-            "id": "<Add-KV-ID>",
+            "id": "d567ab2bacff468a875982b112107815",
         },
     ],
     "observability": {
@@ -22,12 +22,7 @@
     "dev": {
         "port": 8788,
     },
-    "secrets": {
-        "required": [
-            "GITHUB_CLIENT_ID",
-            "GITHUB_CLIENT_SECRET",
-            "COOKIE_ENCRYPTION_KEY",
-            "LUNCHMONEY_API_TOKEN",
-        ],
-    },
+    // Secrets (set in the dashboard or with `wrangler secret put`, never here):
+    // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, COOKIE_ENCRYPTION_KEY, LUNCHMONEY_API_TOKEN.
+    // Not declared under "secrets.required" because that blocks the first deploy of a new Worker.
 }

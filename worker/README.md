@@ -14,29 +14,24 @@ The Worker imports the server straight from `../src`, so changes made in this fo
 
 ## Deploy
 
-Run these from the repo root. The root keeps upstream's npm tooling, and the Worker uses yarn.
+This repo is connected to Cloudflare Workers Builds, so every push to `main` builds and deploys.
 
-```bash
-npm ci
-cd worker
-yarn install
-npx wrangler login
-npx wrangler kv namespace create OAUTH_KV   # paste the id into wrangler.jsonc
-```
+- Root directory: `worker`
+- Build command: `cd .. && npm ci && cd worker && yarn install --frozen-lockfile`
+- Deploy command: `npx wrangler deploy`
 
-1. In `wrangler.jsonc`, set `MCP_RESOURCE` to `https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp`.
+The `OAUTH_KV` namespace id is already in `wrangler.jsonc`. Before the first real use:
+
+1. Set `MCP_RESOURCE` in `wrangler.jsonc` to `https://lunchmoney-mcp.<your-subdomain>.workers.dev/mcp`.
 2. Create a GitHub OAuth App (Settings → Developer settings → OAuth Apps):
     - Homepage URL: `https://lunchmoney-mcp.<your-subdomain>.workers.dev`
     - Callback URL: `https://lunchmoney-mcp.<your-subdomain>.workers.dev/callback`
-3. Set the secrets:
+3. In the Worker's Settings → Variables and Secrets, add these as **Secret**:
+    - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` from the OAuth app
+    - `COOKIE_ENCRYPTION_KEY`: any random 32+ byte hex string (`openssl rand -hex 32`)
+    - `LUNCHMONEY_API_TOKEN` from https://my.lunchmoney.app/developers
 
-```bash
-npx wrangler secret put GITHUB_CLIENT_ID
-npx wrangler secret put GITHUB_CLIENT_SECRET
-openssl rand -hex 32 | npx wrangler secret put COOKIE_ENCRYPTION_KEY
-npx wrangler secret put LUNCHMONEY_API_TOKEN   # from https://my.lunchmoney.app/developers
-yarn deploy
-```
+To deploy from your machine instead: `npm ci && cd worker && yarn install && npx wrangler login && yarn deploy`, and set secrets with `npx wrangler secret put <NAME>`.
 
 ## Connect Claude
 

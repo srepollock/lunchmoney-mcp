@@ -1,10 +1,15 @@
 import { env } from "cloudflare:workers";
 import type {
     AuthRequest,
+    ClientInfo,
     OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
-import { isAllowedLogin } from "./allowlist";
+import {
+    allowedRedirectUris,
+    isAllowedGitHubUser,
+    isClientAllowed,
+} from "./allowlist";
 import {
     fetchUpstreamAuthToken,
     getUpstreamAuthorizeUrl,
@@ -24,11 +29,26 @@ import {
 
 const app = new Hono<{ Bindings: Env & { OAUTH_PROVIDER: OAuthHelpers } }>();
 
+async function lookupAllowedClient(
+    helpers: OAuthHelpers,
+    clientId: string | undefined,
+): Promise<ClientInfo | null> {
+    if (!clientId) return null;
+    const client = await helpers.lookupClient(clientId);
+    return isClientAllowed(client, allowedRedirectUris(env)) ? client : null;
+}
+
 app.get("/authorize", async (c) => {
-    const oauthReqInfo = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
+    let oauthReqInfo: AuthRequest;
+    try {
+        oauthReqInfo = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
+    } catch {
+        return c.text("Invalid authorization request", 400);
+    }
     const { clientId } = oauthReqInfo;
-    if (!clientId) {
-        return c.text("Invalid request", 400);
+    const client = await lookupAllowedClient(c.env.OAUTH_PROVIDER, clientId);
+    if (!client) {
+        return c.text("This client is not allowed to use this server.", 403);
     }
 
     // Check if client is already approved
@@ -42,16 +62,14 @@ app.get("/authorize", async (c) => {
         );
         const { setCookie: sessionBindingCookie } =
             await bindStateToSession(stateToken);
-        return redirectToGithub(c.req.raw, stateToken, {
-            "Set-Cookie": sessionBindingCookie,
-        });
+        return redirectToGithub(c.req.raw, stateToken, [sessionBindingCookie]);
     }
 
     // Generate CSRF protection for the approval form
     const { token: csrfToken, setCookie } = generateCSRFProtection();
 
     return renderApprovalDialog(c.req.raw, {
-        client: await c.env.OAUTH_PROVIDER.lookupClient(clientId),
+        client,
         csrfToken,
         server: {
             description:
@@ -68,8 +86,10 @@ app.post("/authorize", async (c) => {
         // Read form data once
         const formData = await c.req.raw.formData();
 
-        // Validate CSRF token
-        validateCSRFToken(formData, c.req.raw);
+        const { clearCookie: clearCsrfCookie } = validateCSRFToken(
+            formData,
+            c.req.raw,
+        );
 
         // Extract state from form data
         const encodedState = formData.get("state");
@@ -84,8 +104,17 @@ app.post("/authorize", async (c) => {
             return c.text("Invalid state data", 400);
         }
 
-        if (!state.oauthReqInfo || !state.oauthReqInfo.clientId) {
-            return c.text("Invalid request", 400);
+        if (
+            !state.oauthReqInfo ||
+            !(await lookupAllowedClient(
+                c.env.OAUTH_PROVIDER,
+                state.oauthReqInfo.clientId,
+            ))
+        ) {
+            return c.text(
+                "This client is not allowed to use this server.",
+                403,
+            );
         }
 
         // Add client to approved list
@@ -104,43 +133,40 @@ app.post("/authorize", async (c) => {
             await bindStateToSession(stateToken);
 
         // Set both cookies: approved client list + session binding
-        const headers = new Headers();
-        headers.append("Set-Cookie", approvedClientCookie);
-        headers.append("Set-Cookie", sessionBindingCookie);
-
-        return redirectToGithub(
-            c.req.raw,
-            stateToken,
-            Object.fromEntries(headers),
-        );
-    } catch (error: any) {
-        console.error("POST /authorize error:", error);
+        return redirectToGithub(c.req.raw, stateToken, [
+            approvedClientCookie,
+            sessionBindingCookie,
+            clearCsrfCookie,
+        ]);
+    } catch (error: unknown) {
         if (error instanceof OAuthError) {
             return error.toResponse();
         }
-        // Unexpected non-OAuth error
-        return c.text(`Internal server error: ${error.message}`, 500);
+        console.error("POST /authorize failed");
+        return c.text("Internal server error", 500);
     }
 });
 
-async function redirectToGithub(
+function redirectToGithub(
     request: Request,
     stateToken: string,
-    headers: Record<string, string> = {},
+    cookies: string[] = [],
 ) {
-    return new Response(null, {
-        headers: {
-            ...headers,
-            location: getUpstreamAuthorizeUrl({
-                client_id: env.GITHUB_CLIENT_ID,
-                redirect_uri: new URL("/callback", request.url).href,
-                scope: "",
-                state: stateToken,
-                upstream_url: "https://github.com/login/oauth/authorize",
-            }),
-        },
-        status: 302,
-    });
+    const headers = new Headers();
+    for (const cookie of cookies) {
+        if (cookie) headers.append("Set-Cookie", cookie);
+    }
+    headers.set(
+        "Location",
+        getUpstreamAuthorizeUrl({
+            client_id: env.GITHUB_CLIENT_ID,
+            redirect_uri: new URL("/callback", request.url).href,
+            scope: "",
+            state: stateToken,
+            upstream_url: "https://github.com/login/oauth/authorize",
+        }),
+    );
+    return new Response(null, { headers, status: 302 });
 }
 
 /**
@@ -169,16 +195,20 @@ app.get("/callback", async (c) => {
         const result = await validateOAuthState(c.req.raw, c.env.OAUTH_KV);
         oauthReqInfo = result.oauthReqInfo;
         clearSessionCookie = result.clearCookie;
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (error instanceof OAuthError) {
             return error.toResponse();
         }
-        // Unexpected non-OAuth error
         return c.text("Internal server error", 500);
     }
 
-    if (!oauthReqInfo.clientId) {
-        return c.text("Invalid OAuth request data", 400);
+    if (
+        !(await lookupAllowedClient(
+            c.env.OAUTH_PROVIDER,
+            oauthReqInfo.clientId,
+        ))
+    ) {
+        return c.text("This client is not allowed to use this server.", 403);
     }
 
     // Exchange the code for an access token
@@ -199,11 +229,14 @@ app.get("/callback", async (c) => {
         },
     });
     if (!userResponse.ok) {
-        return c.text("Failed to fetch GitHub user", 502);
+        return c.text("Sign-in failed", 502);
     }
-    const { login } = (await userResponse.json()) as { login: string };
+    const { id: githubId, login } = (await userResponse.json()) as {
+        id: number;
+        login: string;
+    };
 
-    if (!isAllowedLogin(login, c.env.ALLOWED_GITHUB_LOGINS)) {
+    if (!isAllowedGitHubUser(githubId, c.env.ALLOWED_GITHUB_USER_IDS)) {
         return c.text(
             "This GitHub account is not allowed to use this server.",
             403,
@@ -214,10 +247,10 @@ app.get("/callback", async (c) => {
         metadata: {
             label: login,
         },
-        props: { login } satisfies Props,
+        props: { githubId, login } satisfies Props,
         request: oauthReqInfo,
         scope: oauthReqInfo.scope,
-        userId: login,
+        userId: String(githubId),
     });
 
     // Clear the session binding cookie (one-time use) by creating response with headers

@@ -16,8 +16,18 @@
     "vars": {
         // The URL MCP clients connect to. Every OAuth token is bound to it.
         "MCP_RESOURCE": "https://lunchmoney-mcp.srepollock.dev/mcp",
-        // Comma-separated GitHub logins allowed to sign in. Everyone else is refused before a token is issued.
-        "ALLOWED_GITHUB_LOGINS": "srepollock",
+        // Comma-separated immutable GitHub user ids (not logins) allowed to sign in; 8965444 is srepollock.
+        // Checked at /callback and again on every /mcp request. Empty = nobody (kill switch).
+        "ALLOWED_GITHUB_USER_IDS": "8965444",
+        // Exact OAuth redirect URIs a client may register and use. Only the MCP portal's own per-user callback,
+        // which sits behind Cloudflare Access on your domain. Anything else is refused at /register,
+        // /authorize, /callback and on every /mcp request (so stale clients' tokens stop working too).
+        "ALLOWED_REDIRECT_URIS": "https://mcp.srepollock.dev/servers-callback",
+        // Temporary extra redirect URIs. Set to the Cloudflare Access tool-sync callback
+        // (https://oauth-callbacks.cloudflareaccess.com/cdn-cgi/access/outbound-oauth-callback) only while
+        // (re)connecting the server in the MCP portal dashboard, then clear it: that callback is shared by
+        // every Cloudflare account, so leaving it allowed re-opens consent phishing.
+        "EXTRA_ALLOWED_REDIRECT_URIS": "",
         // Public identifier of the GitHub OAuth app; the client secret stays a dashboard secret.
         "GITHUB_CLIENT_ID": "Ov23liwedJFCqxtuVJG9",
     },
@@ -33,6 +43,7 @@
     "dev": {
         "port": 8788,
     },
+    // Never set LUNCHMONEY_DEBUG here or in the dashboard: it logs full Lunch Money request/response bodies.
     // Secrets (set in the dashboard or with `wrangler secret put`, never here):
     // GITHUB_CLIENT_SECRET, COOKIE_ENCRYPTION_KEY, LUNCHMONEY_API_TOKEN.
     // Not declared under "secrets.required" because that blocks the first deploy of a new Worker.

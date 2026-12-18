@@ -73,11 +73,8 @@ export async function fetchUpstreamAuthToken({
         method: "POST",
     });
     if (!resp.ok) {
-        console.log(await resp.text());
-        return [
-            null,
-            new Response("Failed to fetch access token", { status: 500 }),
-        ];
+        console.error(`GitHub token exchange failed with HTTP ${resp.status}`);
+        return [null, new Response("Sign-in failed", { status: 502 })];
     }
     const body = await resp.formData();
     const accessToken = body.get("access_token") as string;
@@ -88,7 +85,8 @@ export async function fetchUpstreamAuthToken({
 }
 
 // Encrypted into the MCP access token and handed to the API handler as ctx.props.
-// The GitHub access token is deliberately not kept: it is only needed once, to learn the login.
+// The GitHub access token is deliberately not kept: it is only needed once, to learn who signed in.
 export type Props = {
+    githubId: number;
     login: string;
 };
